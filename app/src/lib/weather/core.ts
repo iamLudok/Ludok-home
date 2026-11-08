@@ -76,7 +76,14 @@ export interface Weather {
   hours: Hour[]
 }
 
-const HOURS = 24
+/**
+ * Se piden 48 para enseñar 24: guardada sin conexión, la previsión va
+ * perdiendo las horas que pasan, y con 24 justas a media tarde ya no llegaba
+ * a la mañana siguiente.
+ */
+const HOURS = 48
+/** Las que se enseñan: las próximas 24, hasta la misma hora de mañana. */
+export const SHOWN_HOURS = 24
 
 export function forecastUrl(lat: number, lon: number): string {
   const p = new URLSearchParams({
@@ -135,7 +142,7 @@ export function parseForecast(json: any): Weather {
  * «2026-10-18T19:42» en la hora del sitio: las horas se comparan como texto,
  * que con este formato ordena igual que las fechas.
  */
-export function upcomingHours(hours: Hour[], now: string, count = 12): Hour[] {
+export function upcomingHours(hours: Hour[], now: string, count = SHOWN_HOURS): Hour[] {
   const current = now.slice(0, 13)
   return hours.filter((h) => h.time.slice(0, 13) >= current).slice(0, count)
 }
@@ -147,7 +154,7 @@ const WET_CODE_PROB = 30
 export function rainHint(hours: Hour[], now: { code: number }): string {
   if (WET.includes(sky(now.code).icon)) {
     const dry = hours.find((h, i) => i > 0 && h.rainProb < RAIN_PROB && !WET.includes(sky(h.code).icon))
-    return dry ? `${sky(now.code).text} ahora; para hacia las ${hh(dry.time)}.` : `${sky(now.code).text} ahora, y sigue.`
+    return dry ? `${sky(now.code).text} ahora; para ${when(dry, hours)}.` : `${sky(now.code).text} ahora, y sigue.`
   }
   // El icono de lluvia solo cuenta con algo de probabilidad: el código sale de
   // un modelo y la probabilidad de otros, y Open-Meteo da «llovizna» con un 0 %
@@ -155,7 +162,26 @@ export function rainHint(hours: Hour[], now: { code: number }): string {
   const wet = hours.find((h) => h.rainProb >= RAIN_PROB || (WET.includes(sky(h.code).icon) && h.rainProb >= WET_CODE_PROB))
   if (!wet) return `Sin lluvia en las próximas ${hours.length} horas.`
   const what = sky(wet.code).icon === 'nieve' ? 'Nieve' : 'Lluvia'
-  return `${what} probable hacia las ${hh(wet.time)} (${wet.rainProb} %).`
+  return `${what} probable ${when(wet, hours)} (${wet.rainProb} %).`
+}
+
+/**
+ * «hacia las 17:00», o «mañana hacia las 6:00» si ya es otro día: con 24 horas
+ * por delante, «hacia las 6:00» a media tarde no se sabía si era hoy o mañana.
+ */
+function when(h: Hour, hours: Hour[]): string {
+  const tomorrow = hours.length > 0 && h.time.slice(0, 10) > hours[0].time.slice(0, 10)
+  return `${tomorrow ? 'mañana ' : ''}hacia las ${hh(h.time)}`
+}
+
+const WEEKDAYS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB']
+
+/** Lo que va encima de cada hora: «17h», y el día («MAR») cuando empieza uno nuevo. */
+export function hourLabel(time: string): { text: string; newDay: boolean } {
+  const hour = Number(time.slice(11, 13))
+  if (hour !== 0) return { text: `${hour}h`, newDay: false }
+  const [y, m, d] = time.slice(0, 10).split('-').map(Number)
+  return { text: WEEKDAYS[new Date(y, m - 1, d).getDay()], newDay: true }
 }
 
 /** «2026-10-18T07:00» → «7:00». */

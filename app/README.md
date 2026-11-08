@@ -102,7 +102,7 @@ LUDOK_DOCKER_URL=http://100.x.x.x:2375 LUDOK_DOCKER_PASSWORD=… npm run verify:
   los modelos de AEMET, Météo-France y DWD y no pide cuenta ni clave. Breezy no se puede meter dentro
   de la app (es una app entera, no una librería), pero sus datos sí.
 - Ahora, sensación, máxima y mínima, si va a llover y cuándo («Lluvia probable hacia las 17:00»), las
-  próximas 12 horas y una línea para mañana. Un icono de lluvia con menos de un 30 % de probabilidad no
+  próximas 24 horas (con el día marcado donde empieza mañana) y una línea para mañana. Un icono de lluvia con menos de un 30 % de probabilidad no
   cuenta como lluvia: Open-Meteo da «llovizna» con un 0 % a menudo.
 - **Dónde**: la ubicación **aproximada** del móvil (al kilómetro; el permiso de ubicación precisa está
   bloqueado en `app.json`) o una ciudad fija, buscada con el buscador de Open-Meteo. El permiso solo se

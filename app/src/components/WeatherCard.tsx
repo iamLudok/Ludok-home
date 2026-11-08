@@ -11,7 +11,7 @@ import { WeatherIcon } from './WeatherIcon'
 import { useWeatherCache } from '../hooks/useData'
 import { useSettings } from '../hooks/useSettings'
 import { whenFetched } from '../lib/format'
-import { deg, rainHint, sky, upcomingHours, type Place } from '../lib/weather/core'
+import { deg, hourLabel, rainHint, sky, upcomingHours, type Place } from '../lib/weather/core'
 import { chooseMyLocation, refreshWeather, searchPlaces, setWeatherPlace, type WeatherRefresh } from '../lib/weather/weather'
 
 const MISSING_TEXT = {
@@ -28,11 +28,12 @@ function localNow(): string {
 }
 
 /**
- * El tiempo en Hoy: ahora, máxima y mínima, si va a llover y las próximas
+ * El tiempo en Hoy: ahora, máxima y mínima, si va a llover y las próximas 24
  * horas. Sale de la caché, así que sin conexión enseña lo último que se trajo
  * (sin las horas que ya han pasado). Se actualiza con el resto de Hoy.
  */
 export function WeatherCard() {
+  const palette = usePalette()
   const settings = useSettings()
   const cache = useWeatherCache()
   const [status, setStatus] = useState<WeatherRefresh | null>(null)
@@ -90,18 +91,25 @@ export function WeatherCard() {
             <>
               <Txt variant="small">{rainHint(hours, w.now)}</Txt>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hours}>
-                {hours.map((h) => (
-                  <View key={h.time} style={styles.hour}>
-                    <Txt variant="data" tone="muted">
-                      {Number(h.time.slice(11, 13))}h
-                    </Txt>
-                    <WeatherIcon kind={sky(h.code).icon} isDay={h.isDay} size={22} />
-                    <Txt variant="data">{deg(h.temp)}</Txt>
-                    <Txt variant="data" tone="faint">
-                      {h.rainProb >= 20 ? `${h.rainProb} %` : ' '}
-                    </Txt>
-                  </View>
-                ))}
+                {hours.map((h, i) => {
+                  const label = hourLabel(h.time)
+                  return (
+                    <View key={h.time} style={styles.hourWrap}>
+                      {/* Raya donde empieza el día siguiente: con 24 horas, las 3 de la tarde y las 3 de la madrugada salen en la misma tira. */}
+                      {label.newDay && i > 0 ? <View style={[styles.dayLine, { backgroundColor: palette.line }]} /> : null}
+                      <View style={styles.hour}>
+                        <Txt variant="data" tone={label.newDay ? 'fg' : 'muted'} style={label.newDay ? styles.dayLabel : undefined}>
+                          {label.text}
+                        </Txt>
+                        <WeatherIcon kind={sky(h.code).icon} isDay={h.isDay} size={22} />
+                        <Txt variant="data">{deg(h.temp)}</Txt>
+                        <Txt variant="data" tone="faint">
+                          {h.rainProb >= 20 ? `${h.rainProb} %` : ' '}
+                        </Txt>
+                      </View>
+                    </View>
+                  )
+                })}
               </ScrollView>
             </>
           ) : null}
@@ -225,7 +233,10 @@ const styles = StyleSheet.create({
   now: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   grow: { flex: 1, gap: 2 },
   hours: { gap: space.lg, paddingRight: space.lg },
+  hourWrap: { flexDirection: 'row', gap: space.lg },
   hour: { alignItems: 'center', gap: space.xs },
+  dayLine: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch' },
+  dayLabel: { fontWeight: '700' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   result: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.sm, gap: 2 },
 })
