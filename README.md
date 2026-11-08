@@ -24,6 +24,15 @@ Your data lives on your own hardware. No accounts. No subscriptions. No AI cloud
 
 ---
 
+<p align="center">
+<img src="docs/screenshots/hoy.webp" alt="Today: weather, quick notes, medicines and today's tasks" width="200">&nbsp;
+<img src="docs/screenshots/medicinas.webp" alt="Medicines: schedules and doses" width="200">&nbsp;
+<img src="docs/screenshots/coche.webp" alt="Car: fuel, service and parts, with consumption" width="200">&nbsp;
+<img src="docs/screenshots/noticias.webp" alt="News: the daily audio briefing from your Pi" width="200">
+</p>
+
+<p align="center"><sub>Today · Medicines · Car · News</sub></p>
+
 ## Table of Contents
 
 - [Why Ludok Home?](#why-ludok-home)
@@ -80,7 +89,7 @@ Most assistants send your personal data to external servers. Ludok Home is built
 ## Features
 
 ### Android app (`app/`)
-- ☀️ **Today**: the weather where you are (approximate location) or in a city you choose, from Open-Meteo, with when it will rain and the next 12 hours; quick notes, medicines still to take, tasks due today or overdue, today's events and a news player that jumps between stories. A reminder at 6:15 (configurable) tells you the news is ready before you leave home
+- ☀️ **Today**: the weather where you are (approximate location) or in a city you choose, from Open-Meteo, with when it will rain and the next 24 hours; quick notes, medicines still to take, tasks due today or overdue, today's events and a news player that jumps between stories. A reminder at 6:15 (configurable) tells you the news is ready before you leave home
 - 🚗 **Car**: fuel, workshop and parts, with a chart that updates as you log, consumption and average price per litre
 - 💊 **Medicines**: schedules, local reminders that work offline and with the app closed, and an adherence calendar (2 weeks or month)
 - 🛒 **Lists**: shopping list you can share on WhatsApp, wishlist and gift ideas with pictures and who each gift is for
