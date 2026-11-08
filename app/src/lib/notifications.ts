@@ -66,23 +66,36 @@ export async function ensureNotifications(): Promise<boolean> {
   return (await Notifications.requestPermissionsAsync()).granted
 }
 
-let syncing: Promise<number> | null = null
+let running: Promise<number> | null = null
+let queued: Promise<number> | null = null
 
 /**
  * Cancela todo lo programado y vuelve a programar según la pauta y las tomas
  * actuales. Devuelve cuántos avisos quedan programados.
  *
- * Si ya hay una sincronización en marcha se espera a esa: dos a la vez
- * (marcar una toma justo al abrir la app) podían cancelar y programar
- * entrelazadas y dejar avisos duplicados.
+ * Nunca van dos a la vez: entrelazadas dejaban avisos duplicados. Pero si ya
+ * hay una en marcha NO basta con esperarla: leyó las tomas antes del cambio
+ * (abrir la app desde el aviso y marcar la toma enseguida) y dejaría
+ * programados los repasos de una medicina ya tomada. Así que se encola otra
+ * vuelta detrás; las llamadas que lleguen mientras espera comparten esa.
  */
 export function syncMedicineReminders(): Promise<number> {
-  if (!syncing) {
-    syncing = doSync().finally(() => {
-      syncing = null
+  if (queued) return queued
+  if (!running) return start()
+  queued = running
+    .catch(() => 0)
+    .then(() => {
+      queued = null
+      return start()
     })
-  }
-  return syncing
+  return queued
+}
+
+function start(): Promise<number> {
+  running = doSync().finally(() => {
+    running = null
+  })
+  return running
 }
 
 async function doSync(): Promise<number> {
