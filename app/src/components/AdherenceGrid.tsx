@@ -2,9 +2,13 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { usePalette } from '../ui/ThemeProvider'
 import { Txt } from '../ui/Text'
+import { Button } from '../ui/Button'
+import { useToast } from '../ui/Toast'
 import { radius, space } from '../ui/theme'
 import { shortDate } from '../lib/format'
-import type { AdherenceRow, DayState } from '../lib/medicines'
+import { today } from '../lib/dates'
+import { markTaken, unmarkTaken, type AdherenceRow, type DayState } from '../lib/medicines'
+import { syncMedicineReminders } from '../lib/notifications'
 
 const STATE_LABEL: Record<DayState, string> = {
   tomada: 'Tomada',
@@ -25,8 +29,9 @@ function weekdayMon(day: string): number {
 }
 
 /**
- * Calendario de adherencia. Tocar una celda dice qué pasó ese día, que es lo
- * que en un ordenador haría el tooltip.
+ * Calendario de adherencia. Tocar una celda dice qué pasó ese día y deja
+ * marcar o quitar la toma: para cuando te la tomaste y se te olvidó apuntarla.
+ * Los días futuros no se pueden marcar.
  *
  * - `fila`: una fila por medicina, una columna por día (para dos semanas).
  * - `mes`: cada medicina como un calendario de 7 columnas. Con 30 días en una
@@ -34,7 +39,37 @@ function weekdayMon(day: string): number {
  */
 export function AdherenceGrid({ rows, layout = 'fila' }: { rows: AdherenceRow[]; layout?: 'fila' | 'mes' }) {
   const palette = usePalette()
-  const [picked, setPicked] = useState<{ name: string; day: string; state: DayState } | null>(null)
+  const toast = useToast()
+  // Se guarda qué celda, no su estado: al marcarla, el estado sale de `rows` ya actualizado.
+  const [picked, setPicked] = useState<{ medicineId: string; day: string } | null>(null)
+  const pickedRow = picked ? rows.find((r) => r.medicine.id === picked.medicineId) : undefined
+  const pickedState = pickedRow?.days.find((d) => d.day === picked?.day)?.state
+  const canEdit = !!picked && picked.day <= today()
+  const [saving, setSaving] = useState(false)
+
+  const isPicked = (id: string, day: string) => picked?.medicineId === id && picked.day === day
+
+  const toggle = async () => {
+    if (!picked || !pickedRow || saving) return
+    const name = pickedRow.medicine.name
+    const when = shortDate(picked.day)
+    setSaving(true)
+    try {
+      if (pickedState === 'tomada') {
+        await unmarkTaken(picked.medicineId, picked.day)
+        toast(`${name}, ${when}: quitada`)
+      } else {
+        await markTaken(picked.medicineId, picked.day)
+        toast(`${name}, ${when}: tomada`)
+      }
+      // Una toma atrasada cambia cuándo vuelve a tocar (cada N días): se reprograman los avisos.
+      await syncMedicineReminders()
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'No se pudo guardar')
+    } finally {
+      setSaving(false)
+    }
+  }
   const fill: Record<DayState, string> = {
     tomada: palette.taken,
     olvidada: palette.missed,
@@ -81,10 +116,10 @@ export function AdherenceGrid({ rows, layout = 'fila' }: { rows: AdherenceRow[];
               {row.days.map(({ day, state }) => (
                 <Pressable
                   key={day}
-                  onPress={() => setPicked({ name: row.medicine.name, day, state })}
+                  onPress={() => setPicked({ medicineId: row.medicine.id, day })}
                   hitSlop={2}
                   accessibilityLabel={`${row.medicine.name}, ${shortDate(day)}: ${STATE_LABEL[state]}`}
-                  style={[styles.cell, { backgroundColor: fill[state] }]}
+                  style={[styles.cell, { backgroundColor: fill[state] }, isPicked(row.medicine.id, day) && { borderWidth: 2, borderColor: palette.fg }]}
                 >
                   <Txt variant="data" style={[styles.glyph, { color: ink[state] }]}>
                     {GLYPH[state]}
@@ -107,9 +142,9 @@ export function AdherenceGrid({ rows, layout = 'fila' }: { rows: AdherenceRow[];
                     cell ? (
                       <Pressable
                         key={cell.day}
-                        onPress={() => setPicked({ name: row.medicine.name, day: cell.day, state: cell.state })}
+                        onPress={() => setPicked({ medicineId: row.medicine.id, day: cell.day })}
                         accessibilityLabel={`${row.medicine.name}, ${shortDate(cell.day)}: ${STATE_LABEL[cell.state]}`}
-                        style={[styles.monthCell, { backgroundColor: fill[cell.state] }]}
+                        style={[styles.monthCell, { backgroundColor: fill[cell.state] }, isPicked(row.medicine.id, cell.day) && { borderWidth: 2, borderColor: palette.fg }]}
                       >
                         <Txt variant="data" style={[styles.dayNum, { color: ink[cell.state] }]}>
                           {Number(cell.day.slice(8))}
@@ -129,11 +164,26 @@ export function AdherenceGrid({ rows, layout = 'fila' }: { rows: AdherenceRow[];
         </View>
       ))}
 
-      <Txt variant="small" tone={picked ? 'fg' : 'faint'}>
-        {picked
-          ? `${picked.name}, ${shortDate(picked.day)}: ${STATE_LABEL[picked.state].toLowerCase()}`
-          : 'Toca un día para ver qué pasó.'}
-      </Txt>
+      {picked && pickedRow && pickedState ? (
+        <View style={styles.picked}>
+          <Txt variant="small" style={styles.grow}>
+            {`${pickedRow.medicine.name}, ${shortDate(picked.day)}: ${STATE_LABEL[pickedState].toLowerCase()}`}
+          </Txt>
+          {canEdit ? (
+            <Button
+              title={pickedState === 'tomada' ? 'Quitar toma' : 'Marcar tomada'}
+              kind={pickedState === 'tomada' ? 'secondary' : 'primary'}
+              small
+              disabled={saving}
+              onPress={toggle}
+            />
+          ) : null}
+        </View>
+      ) : (
+        <Txt variant="small" tone="faint">
+          Toca un día para ver qué pasó o apuntar una toma olvidada.
+        </Txt>
+      )}
     </View>
   )
 }
@@ -165,5 +215,7 @@ const styles = StyleSheet.create({
   weekday: { flex: 1, textAlign: 'center' },
   monthCell: { flex: 1, aspectRatio: 1.15, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   monthEmpty: { flex: 1, aspectRatio: 1.15 },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  grow: { flex: 1 },
   dayNum: { fontSize: 9, lineHeight: 11, opacity: 0.85 },
 })

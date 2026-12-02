@@ -27,7 +27,7 @@
         "android.permission.ACCESS_BACKGROUND_LOCATION"
       ],
       "allowBackup": false,
-      "versionCode": 14
+      "versionCode": 15
     },
     "plugins": [
       "expo-router",
